@@ -314,3 +314,20 @@ settings.local.py
 # *.model
 
 market_pulse_dump.sql
+
+# Secrets and local cloud configuration
+.env*
+!.env.example
+!.env.sample
+.vercel/
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+credentials.json
+service-account*.json
+secrets.local.*
+.aws/
+*.sql.gz
+*.dump
