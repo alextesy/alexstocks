@@ -11,6 +11,10 @@
     {
       "path": "/api/backfill/sec",
       "schedule": "45 12 * * *"
+    },
+    {
+      "path": "/api/backfill/hacker-news",
+      "schedule": "0 13 * * *"
     }
   ]
 }
