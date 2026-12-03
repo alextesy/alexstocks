@@ -7,6 +7,10 @@
     {
       "path": "/api/ingest/hacker-news",
       "schedule": "30 12 * * *"
+    },
+    {
+      "path": "/api/backfill/sec",
+      "schedule": "45 12 * * *"
     }
   ]
 }
