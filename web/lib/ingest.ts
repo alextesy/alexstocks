@@ -26,8 +26,8 @@ export async function ingest(source:RunnableSource) {
         items.push(...page.items);
       }
     }else{
-      const page=await new HackerNewsSource().fetchPage({limit:15});
-      items.push(...page.items.map(item=>({...item,symbols:linkTitle(item.title)})));
+      const pages=await Promise.all([new HackerNewsSource("topstories").fetchPage({limit:20}),new HackerNewsSource("newstories").fetchPage({limit:20})]);
+      items.push(...pages.flatMap(page=>page.items.map(item=>({...item,symbols:linkTitle(item.title)}))));
     }
     // Deduplicate within the batch, preserving links for any shared accession.
     const unique=new Map<string,SourceEvent>();
