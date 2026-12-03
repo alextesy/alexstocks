@@ -1,0 +1,12 @@
+{
+  "crons": [
+    {
+      "path": "/api/ingest/sec",
+      "schedule": "15 12 * * *"
+    },
+    {
+      "path": "/api/ingest/hacker-news",
+      "schedule": "30 12 * * *"
+    }
+  ]
+}
