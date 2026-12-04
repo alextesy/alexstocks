@@ -1,0 +1,2 @@
+import Link from "next/link";
+export default function Settings(){return <main className="content"><section className="intro"><div><p className="eyebrow">SETTINGS</p><h1>Your preferences</h1></div></section><article className="panel"><h2>Account</h2><p>Google sign-in and saved preferences are not enabled in this version yet.</p><h2>Privacy</h2><p>No optional analytics or advertising scripts are enabled in this app.</p><Link href="/privacy">Read the current privacy notice</Link></article></main>;}
