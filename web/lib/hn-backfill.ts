@@ -57,9 +57,14 @@ export async function runHnBackfill(){
       WHERE day IN(SELECT day FROM owned) RETURNING processed`;
     return written.length?{state:"ok",day,page,processed:batch.length,done}:{state:"lease-expired"};
   }catch(error){
-    console.error("HN archive collection failed",error instanceof Error?error.name:"UnknownError");
+    // Persist only allowlisted error categories; never raw response bodies or credentials.
+    const message=error instanceof Error?error.message:"";
+    const reason=/^Source HTTP [1-5][0-9]{2}$/.test(message)?message:
+      message==="Invalid archive page"||message==="Archive result window truncated"?message:
+      error instanceof Error&&error.name==="TimeoutError"?"Archive request timed out":"Archive page failed";
+    console.error("HN archive collection failed",reason);
     await sql`UPDATE intelligence.hn_backfill SET state=CASE WHEN attempts>=5 THEN 'failed' ELSE 'pending' END,
-      next_attempt_at=now()+interval '1 minute'*power(2,attempts),lease_token=NULL,lease_until=NULL,last_error='archive page failed'
+      next_attempt_at=now()+interval '1 minute'*power(2,attempts),lease_token=NULL,lease_until=NULL,last_error=${reason}
       WHERE day=${day}::date AND lease_token=${token}::uuid`;
     return {state:"failed"};
   }
