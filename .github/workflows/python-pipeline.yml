@@ -34,9 +34,12 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Offline tests
+      - name: Install pipeline dependencies and run offline tests
         working-directory: pipeline
-        run: python3 -m unittest discover -s tests -v
+        run: |
+          python3 -m venv /tmp/alexstocks-tests
+          /tmp/alexstocks-tests/bin/pip install .
+          /tmp/alexstocks-tests/bin/python -m unittest discover -s tests -v
   collect:
     needs: test
     if: github.ref == 'refs/heads/master' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && vars.PYTHON_PIPELINE_ENABLED == 'true'))
@@ -57,8 +60,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Install Python database driver
-        run: python3 -m venv /tmp/alexstocks-pipeline && /tmp/alexstocks-pipeline/bin/pip install 'psycopg[binary]>=3.2,<4'
+      - name: Install Python pipeline
+        run: python3 -m venv /tmp/alexstocks-pipeline && /tmp/alexstocks-pipeline/bin/pip install ./pipeline
       - name: Collect bounded incremental events
         working-directory: pipeline
         run: |

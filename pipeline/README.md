@@ -5,12 +5,12 @@ Next.js on Vercel remains the web application and server-side read API. Python o
 ## Layout
 - models.py: normalized typed events, provider namespaces, candidate symbols, UTC timestamps, separate prediction observations.
 - sources.py: bounded incremental Hacker News, SEC, Federal Reserve RSS, and permission-gated Finnhub.
-- storage.py: shared Neon schema and lease-fenced atomic idempotent writes.
+- storage.py: SQLAlchemy 2 Core table mappings, PostgreSQL-native upserts and lease-fenced atomic idempotent writes; psycopg 3 driver and NullPool for short-lived workers. No schema creation at runtime.
 - decisions.py: provider-independent article/ticker questions and probability validation. Live model adapters and inference persistence are not implemented.
 - tests/: offline fixtures; no credentials or paid inference.
 
 ## Local
-From pipeline/: python3 -m unittest discover -s tests -v
+From pipeline/: create a virtualenv, install the project with pip install . and run python3 -m unittest discover -s tests -v
 Dry run: python3 -m alexstocks_pipeline --sources hacker-news,federal-reserve
 Dry run contacts selected sources but does not use a database or log titles.
 For permitted writes, install package in virtualenv and provide DATABASE_URL privately; add --write.
@@ -25,3 +25,7 @@ Never commit secrets or use production user data in CI.
 6. Review permissions before historical backfill. Benchmark Jev, Gemini Decisions and local models on authorized labeled samples. Add durable inference jobs, provider-specific budgets, model/version provenance, hourly/daily aggregation and backtests. Preserve historical scores.
 
 No database migration, paid model calls, new subscription, production deployment or historical transfer in this PR.
+
+## Vercel compute (preferred next deployment target)
+
+The collector is independent of the runner. Vercel supports Python/FastAPI on Fluid Compute. A separately deployed Python project rooted at pipeline/ can expose a small authenticated job endpoint, execute one bounded source batch per invocation, and use the same Neon lease/transaction logic. Keep the web project's Next.js root unchanged. Use Vercel Cron for schedules within plan limits; on Hobby, cron is daily per job. For more frequent runs, an external scheduler can invoke the Vercel worker without moving the compute off Vercel. GitHub Actions is a transitional runner; do not enable both schedules simultaneously. Before activation, review duration limits, project protection, secrets, and provider permissions. No Vercel worker or new paid service is deployed by this PR.
