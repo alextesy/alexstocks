@@ -7,6 +7,7 @@ type Hit={objectID:string;title?:string;created_at_i:number;points?:number;num_c
 type SearchPage={hits:Hit[];page:number;nbPages:number;nbHits:number;hitsPerPage:number};
 
 export async function runHnBackfill(){
+  if(process.env.ENABLE_HISTORICAL_BACKFILL!=="true")return {state:"disabled"};
   if(process.env.ENABLE_HACKER_NEWS!=="true"||process.env.ENABLE_HN_BACKFILL!=="true")return {state:"disabled"};
   const sql=database();
   // Seed once, on the first run. Use complete UTC days only.

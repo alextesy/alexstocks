@@ -1,5 +1,5 @@
 import {timingSafeEqual} from "node:crypto";
-import {ingest} from "../../../../lib/ingest";
+import {ingest,isRunnableSource} from "../../../../lib/ingest";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -13,7 +13,7 @@ export async function GET(request:Request,{params}:{params:Promise<{source:strin
     return Response.json({error:"Unauthorized"},{status:401});
   }
   const {source}=await params;
-  if(source!=="sec"&&source!=="hacker-news")return Response.json({error:"Unknown source"},{status:404});
+  if(!isRunnableSource(source))return Response.json({error:"Unknown source"},{status:404});
   try{
     const result=await ingest(source);
     return Response.json(result,{status:result.state==="failed"?502:result.state==="lease-expired"?409:200});

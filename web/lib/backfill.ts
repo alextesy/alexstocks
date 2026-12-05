@@ -39,6 +39,7 @@ export async function seedSecBackfill(){
 }
 
 export async function runSecBackfill(){
+  if(process.env.ENABLE_HISTORICAL_BACKFILL!=="true")return {state:"disabled"};
   if(process.env.ENABLE_SEC!=="true"||process.env.ENABLE_BACKFILL!=="true"||!process.env.SEC_USER_AGENT?.includes("@"))return {state:"disabled"};
   const sql=database();
   await seedSecBackfill();

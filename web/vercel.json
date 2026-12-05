@@ -9,11 +9,11 @@
       "schedule": "30 12 * * *"
     },
     {
-      "path": "/api/backfill/sec",
+      "path": "/api/ingest/federal-reserve",
       "schedule": "45 12 * * *"
     },
     {
-      "path": "/api/backfill/hacker-news",
+      "path": "/api/ingest/finnhub",
       "schedule": "0 13 * * *"
     }
   ]
