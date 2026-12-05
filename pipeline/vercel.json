@@ -22,6 +22,10 @@
       "schedule": "45 12 * * *"
     },
     {
+      "path": "/api/research/daily",
+      "schedule": "15 3 * * *"
+    },
+    {
       "path": "/api/prices/refresh-active",
       "schedule": "0 2 * * *"
     }

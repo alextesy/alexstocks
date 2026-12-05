@@ -1,3 +1,4 @@
+import { ResearchHighlights } from "./research-highlights";
 import Link from "next/link";
 import { getDashboard, type DashboardData } from "../lib/market";
 
@@ -10,6 +11,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
   return <main className="content">
     <section className="intro"><div><p className="eyebrow">MARKET INTELLIGENCE</p><h1>Discover market attention.</h1><p>Explore historical discussion, sentiment and price observations.</p></div><span className="status-pill">Historical archive</span></section>
     <aside className="notice">Data is historical, not live. Discussion collection is pending Reddit access. Missing sentiment scores are shown as unavailable.</aside>
+    {!q && <ResearchHighlights />}
     <section className="panel" style={{marginTop:20}}>
       <div className="sectionhead"><div><p className="eyebrow">DISCOVERY</p><h2>{q ? "Search results" : "Most discussed tickers"}</h2><p className="muted">Seven-day discussion window ending {data?.asOf ?? "unavailable"}</p></div></div>
       <form className="search" action="/"><input name="q" defaultValue={q} maxLength={60} aria-label="Search ticker or company" placeholder="Search ticker or company" /><button className="chip" type="submit">Search</button>{q&&<Link href="/" className="chip">Clear</Link>}</form>

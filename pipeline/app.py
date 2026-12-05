@@ -95,3 +95,20 @@ def active_prices(response: Response, authorization: str | None = Header(default
     except Exception as exc:
         log.error("Active price refresh failed: error_type=%s", type(exc).__name__)
         raise HTTPException(503,"Price refresh unavailable") from None
+
+
+@app.get("/api/research/daily")
+def market_research(response: Response, authorization: str | None = Header(default=None)):
+    authenticate(authorization)
+    response.headers["Cache-Control"] = "no-store"
+    if os.getenv("MARKET_RESEARCH_ENABLED") != "true":
+        return {"state": "disabled"}
+    from alexstocks_pipeline.research import run_research
+    from alexstocks_pipeline.research_runtime import configured_runtimes
+
+    try:
+        count = run_research(os.environ["DATABASE_URL"], *configured_runtimes())
+        return {"state": "ok", "new_highlights": count}
+    except Exception as exc:
+        log.error("Market research failed: error_type=%s", type(exc).__name__)
+        raise HTTPException(503, "Market research unavailable") from None

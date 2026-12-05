@@ -44,3 +44,53 @@ End is exclusive; up to 20 distinct Yahoo symbols and 31 past calendar days per 
 The web app restores /api/stock/{symbol}, /api/stock/{symbol}/chart and /api/stock/{symbol}/history (daily observations only, supported period aliases; not legacy hourly format). Ticker pages use the same database-first history service. By default only the existing archive is read and labeled as such; daily change is not inferred from archived intraday records. With explicit licensed-provider activation, the internal Python endpoint checks a separate daily price cache and fetches missing or stale data. It returns one consistent series, never mixes adjustment bases. The active-ticker cron at 02:00 UTC prioritizes recent linked events then latest archived mentions, up to 50 supported US-listed symbols. Six-hour per-symbol cooldown and 100 provider calls per UTC day are enforced transactionally in Postgres. Initial fetch is at most 365 days. Provider errors keep cached data. No live/intraday quotes.
 
 Activation requires the reviewed web/db/004_public_price_cache.sql migration and explicit least-privilege grants documented there; do not run production migrations automatically. Obtain written rights and confirm that the Finnhub account includes daily candle access before configuring PUBLIC_PRICE_PROVIDER=finnhub, FINNHUB_PRICE_USAGE_APPROVED=true and FINNHUB_API_KEY on the worker. Configure a separate strong PRICE_REFRESH_SECRET in worker and web production, PRICE_WORKER_URL (the stable Vercel worker URL) and PUBLIC_PRICE_REFRESH_ENABLED=true in web only. Keep those flags unset until permissions and branch database integration tests pass. Finnhub news approval is separate. The Yahoo adapter remains private local research only. No subscription or migration is applied by this PR.
+
+## Market research agent
+
+The FastAPI worker runs the daily research job. PydanticAI handles typed model
+outputs. The worker owns evidence selection, persistence, monitoring and replay.
+
+Apply `web/db/005_market_research.sql` explicitly as the database owner. Give the
+worker SELECT on the research tables and source events, INSERT on research runs,
+highlights, follow-ups, playbook revisions and evaluations, and UPDATE on the
+playbook pointer. Give the website SELECT on the runs, highlights and follow-ups.
+Keep replay case writes with the operator.
+
+Set `MARKET_RESEARCH_MODEL` to an enabled PydanticAI OpenAI model, configure
+`OPENAI_API_KEY`, and set `MARKET_RESEARCH_ENABLED=true` on the worker. The daily
+Vercel cron uses the existing `CRON_SECRET`. Enable `MARKET_RESEARCH_VISIBLE=true`
+on the website to show the results. Use a branch database to validate before
+enabling production.
+
+The first monitor records distinct source links at 1, 5 and 20 calendar days.
+Each original brief preserves its exact candidate evidence and playbook revision.
+Monday reviews can write Markdown revisions. To enable automatic promotion,
+independently label at least three stored dates in `research_replay_cases`.
+Reserve held-out dates before they reach the weekly reviewer. The replay uses
+only the frozen candidates and promotes only when the edit reduces missed or
+irrelevant picks without a regression on any replay date. Citations are
+structurally validated. Assessing whether each source supports the story still
+requires human review. To roll back, update the singleton pointer to an earlier
+revision.
+
+
+### Swapping the harness or model
+
+Research workflow, evidence validation, storage, and replay use the same
+`ResearchRuntime.generate` contract. The worker defaults to `pydantic-ai`.
+Use `openai-compatible` for a direct structured-output endpoint. For example,
+to try Gemini Flash-Lite, configure these worker environment variables and
+set `MARKET_RESEARCH_API_KEY` to a Gemini API key:
+
+```env
+MARKET_RESEARCH_HARNESS=openai-compatible
+MARKET_RESEARCH_MODEL=gemini-3.1-flash-lite
+MARKET_RESEARCH_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
+```
+
+Optional `MARKET_REVIEW_HARNESS`, `MARKET_REVIEW_MODEL`,
+`MARKET_REVIEW_BASE_URL`, and `MARKET_REVIEW_API_KEY` configure the weekly
+editor independently. Replay compares both playbooks using the daily brief
+runtime. Runs, revision proposals, and replay scores retain harness/model
+provenance. A new adapter such as Pi implements the same contract and gets
+registered in `configured_runtimes`.
