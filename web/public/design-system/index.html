@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AlexStocks Visual Language</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="specimens.css">
+  <script src="specimens.js" defer></script>
+</head>
+<body>
+<main>
+  <header>
+    <strong class="mono">ALEXSTOCKS / MARKET ARCHIVE</strong>
+    <nav aria-label="Specimens"><a href="#system">Foundations</a><a href="#overview">Overview</a><a href="#ticker">Ticker</a><a href="#narrative">Narrative</a></nav>
+  </header>
+  <h1>Market Archive</h1>
+  <p class="muted">AlexStocks visual language · All data and excerpts on this page are illustrative.</p>
+
+  <section id="system">
+    <h2>Foundations</h2>
+    <div class="swatches" aria-label="Color palette">
+      <div class="swatch"><i style="background:var(--paper)"></i>Paper <span class="mono">#F7F2E7</span></div>
+      <div class="swatch"><i style="background:var(--ink)"></i>Ink / price <span class="mono">#242520</span></div>
+      <div class="swatch"><i style="background:var(--attention)"></i>Attention <span class="mono">#264C9B</span></div>
+      <div class="swatch"><i style="background:var(--annotation)"></i>Annotation <span class="mono">#963D27</span></div>
+      <div class="swatch"><i style="background:var(--positive)"></i>Positive <span class="mono">#256048</span></div>
+      <div class="swatch"><i style="background:var(--negative)"></i>Negative <span class="mono">#982F47</span></div>
+    </div>
+    <p class="muted">Georgia headlines · System sans body · Monospace dates and values</p>
+    <div class="controls">
+      <a href="#ticker">Open ticker ↗</a>
+      <button type="button" class="primary" id="open-note">Open highlight</button>
+      <button type="button" id="follow" aria-pressed="false">Follow story</button>
+      <button type="button" disabled>Awaiting update</button>
+      <span class="mono" role="status" id="follow-status"></span>
+    </div>
+  </section>
+
+  <section id="overview">
+    <h2>Market overview</h2>
+    <form id="search" class="controls" role="search">
+      <label for="query" class="mono">Ticker or company</label><input id="query" type="search" placeholder="MU, Micron…">
+      <button class="primary">Search</button><button type="reset">Clear</button>
+    </form>
+    <p class="muted">Mentions · Sep 25–Oct 1 &nbsp; / &nbsp; Price observations dated per row</p>
+    <div class="scroll">
+      <table id="stocks">
+        <thead><tr><th scope="col">Company</th><th scope="col">Mentions</th><th scope="col">Sentiment</th><th scope="col">Observed price</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><a href="#ticker">MU</a><small>Micron Technology</small></th><td class="data">2,524</td><td class="muted">Unavailable</td><td><span class="data">$838.00</span><small>Oct 1 · USD</small></td></tr>
+          <tr><th scope="row">ASTS<small>AST SpaceMobile</small></th><td class="data">463</td><td class="positive"><span class="data">+0.24</span> Positive</td><td><span class="data">$31.00</span><small>Oct 1 · USD</small></td></tr>
+          <tr><th scope="row">NVDA<small>NVIDIA</small></th><td class="data">243</td><td class="negative"><span class="data">−0.18</span> Negative</td><td><span class="data">$157.00</span><small>Sep 30 · USD</small></td></tr>
+          <tr><th scope="row">QQQ<small>Invesco QQQ Trust</small></th><td class="data">110</td><td><span class="data">0.00</span> Neutral</td><td class="muted">Unavailable</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p id="no-results" role="status" hidden>No matching tickers.</p>
+  </section>
+
+  <section id="ticker">
+    <h2>MU / Micron Technology</h2>
+    <div class="metrics">
+      <div class="metric"><span>Observed price</span><strong>$838.00</strong><small>Oct 1 · USD</small></div>
+      <div class="metric"><span>Daily mentions</span><strong>501</strong><small>Oct 1</small></div>
+      <div class="metric"><span>Sentiment</span><strong>—</strong><small>Unavailable on Oct 1</small></div>
+      <div class="metric"><span>Engagement</span><strong>581</strong><small>Oct 1</small></div>
+    </div>
+    <div class="timeline-layout">
+      <div>
+        <h3>Price, mentions, and sentiment</h3>
+        <div class="scroll">
+          <div class="timeline">
+            <canvas role="img" aria-label="Three tracks on a shared date axis. Use the date buttons to read exact values."></canvas>
+            <div class="dates" role="group" aria-label="Select a date"></div>
+          </div>
+        </div>
+        <p class="mono muted">■ Cobalt: mentions · — Ink: price · ▧ Missing · 0 Observed zero</p>
+        <p id="day-reading" class="mono" aria-live="polite"></p>
+      </div>
+      <aside class="note" id="note" aria-labelledby="note-title" tabindex="-1">
+        <p class="mono annotation">SEP 30 · AGENT HIGHLIGHT</p>
+        <h3 id="note-title">The debate shifted to how long the shortage might last.</h3>
+        <p><strong>Watch next</strong> · When Micron says new capacity will be available.</p>
+        <a href="#narrative" id="inspect-note">Inspect the evidence ↓</a>
+        <hr>
+        <p class="mono annotation">OCT 1 · FOLLOW-UP</p>
+        <p>New reporting narrowed the claim to high-bandwidth memory. Timing remains open.</p>
+      </aside>
+    </div>
+  </section>
+
+  <section id="narrative">
+    <h2>Memory shortage</h2>
+    <h3>Narrative relay</h3>
+    <div class="scroll">
+      <table class="relay">
+        <thead><tr><th scope="col">Source</th><th scope="col">Sep 28</th><th scope="col">Sep 30</th><th scope="col">Oct 1</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Industry blog</th><td><button type="button" data-story="capacity">Capacity is tight</button></td><td>—</td><td>—</td></tr>
+          <tr><th scope="row">Finance forum</th><td>—</td><td><button type="button" data-story="duration">Shortage into next year</button></td><td>—</td></tr>
+          <tr><th scope="row">News desk</th><td>—</td><td>—</td><td><button type="button" data-story="scope">Mostly high-bandwidth memory</button></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="narrative">
+      <div><h3>Phrase forks</h3><div id="branches" class="branches" role="group" aria-label="Select an argument"></div></div>
+      <aside class="note" aria-live="polite"><p class="mono annotation" id="source"></p><blockquote id="excerpt"></blockquote><small>Fictional source excerpt</small></aside>
+    </div>
+  </section>
+</main>
+</body>
+</html>
