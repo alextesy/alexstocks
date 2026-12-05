@@ -1,8 +1,9 @@
 import { database } from "./db";
+import { getPriceHistory, type PricePoint } from "./prices";
 
 export type TickerRow = { symbol: string; name: string | null; exchange: string | null; mentions: number | null; sentiment: number | null; close: number | null; price_date: string | null };
 export type DashboardData = { asOf: string | null; rows: TickerRow[] };
-export type TickerDetail = { company: {symbol:string;name:string|null;exchange:string|null}; prices: {day:string;price:number;kind:string}[]; sentiment: {day:string;mentions:number;engagement:number;score:number|null}[] };
+export type TickerDetail = { company: {symbol:string;name:string|null;exchange:string|null}; prices: PricePoint[]; priceState:string; sentiment: {day:string;mentions:number;engagement:number;score:number|null}[] };
 
 export async function getDashboard(query: string): Promise<DashboardData> {
   const sql = database();
@@ -39,10 +40,9 @@ export async function getTicker(symbol: string): Promise<TickerDetail | null> {
   const rows = await sql`SELECT symbol,name,exchange FROM legacy_analytics.tickers WHERE symbol=${symbol}`;
   if (!rows.length) return null;
   const [prices,sentiment] = await Promise.all([
-    sql`SELECT observed_date::text AS day,close_price AS price,observation_kind AS kind FROM legacy_analytics.daily_price_observations
-        WHERE symbol=${symbol} AND close_price IS NOT NULL ORDER BY observed_date DESC LIMIT 180`,
+    getPriceHistory(symbol,180),
     sql`SELECT summary_date::text AS day,mention_count AS mentions,engagement_count AS engagement,avg_sentiment AS score
         FROM legacy_analytics.daily_sentiment WHERE ticker=${symbol} ORDER BY summary_date DESC LIMIT 180`
   ]);
-  return {company:rows[0] as TickerDetail["company"],prices:(prices as TickerDetail["prices"]).reverse(),sentiment:(sentiment as TickerDetail["sentiment"]).reverse()};
+  return {company:rows[0] as TickerDetail["company"],prices:prices?.prices??[],priceState:prices?.state??"archive",sentiment:(sentiment as TickerDetail["sentiment"]).reverse()};
 }
