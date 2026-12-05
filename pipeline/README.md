@@ -95,3 +95,11 @@ editor independently. Replay compares both playbooks using the daily brief
 runtime. Runs, revision proposals, and replay scores retain harness/model
 provenance. A new adapter such as Pi implements the same contract and gets
 registered in `configured_runtimes`.
+
+Each completed daily run stores the evidence snapshot and the structured
+decision log, including a brief reason for every selected or skipped ticker.
+The weekly editor reads up to seven recent complete logs plus available
+follow-ups, including runs that published zero highlights. Older runs without
+decision logs are retained and excluded from this review sample. The log records
+decision summaries supplied in the model output. Failed calls still appear in
+worker logs and can be retried because they do not create completed run records.

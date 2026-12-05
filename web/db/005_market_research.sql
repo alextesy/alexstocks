@@ -13,10 +13,26 @@ CREATE TABLE IF NOT EXISTS intelligence.research_playbook_pointer (
 );
 WITH seed AS (
   INSERT INTO intelligence.research_playbooks (markdown, rationale)
-  SELECT '# Research playbook
-- Highlight an unusual, concrete development with direct ticker relevance.
-- Prefer primary sources. Treat multiple repeats of one claim as one source.
-- Explain why the development matters and name an observable follow-up.'
+  SELECT '# Market research playbook
+
+## Objective
+Find concrete, ticker-specific developments worth a closer look. Favor stories the reader can verify from the supplied snapshot.
+
+## What earns a highlight
+- Prioritize identifiable developments such as a new disclosure, an updated company outlook, a regulatory decision, or a reported change with concrete details.
+- Explain what changed and why it matters to this ticker. High link counts can surface a candidate, but they do not establish significance.
+- Prefer primary evidence and independently reported details. Syndication, reposts, and commentary pointing to one source are one underlying signal.
+- Skip generic market commentary, promotion, ambiguous ticker matches, recycled news, and claims that the title alone cannot support. Return zero highlights when appropriate.
+
+## How to write a decision
+- State the narrowest claim the evidence supports. Attribute reported or disputed claims and distinguish an announced plan from a completed event.
+- Cite the specific items supporting each highlight. If the snapshot cannot verify an important detail, mark it as uncertain or leave it out.
+- Record why each candidate was selected or skipped. Use concrete reasons such as weak ticker relevance, duplicate coverage, or a material disclosure.
+- Ask one observable follow-up question, such as whether a filing confirms a reported change. Avoid forecasts and assumptions about why a price moved.
+
+## How to learn from outcomes
+- Compare original decisions with later coverage and review candidates that were passed over. Quiet follow-up coverage alone does not make a highlight wrong.
+- Propose one testable edit at a time. Tie it to dated examples and explain which useful stories the edit might suppress.'
   , 'Initial research playbook'
   WHERE NOT EXISTS (SELECT 1 FROM intelligence.research_playbooks)
   RETURNING id
@@ -58,6 +74,7 @@ CREATE TABLE IF NOT EXISTS intelligence.research_playbook_evaluations (
   promoted boolean NOT NULL,
   evaluated_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE intelligence.research_runs ADD COLUMN IF NOT EXISTS decision_log jsonb;
 ALTER TABLE intelligence.research_runs ADD COLUMN IF NOT EXISTS harness text NOT NULL DEFAULT 'pydantic-ai';
 ALTER TABLE intelligence.research_playbooks ADD COLUMN IF NOT EXISTS model text;
 ALTER TABLE intelligence.research_playbooks ADD COLUMN IF NOT EXISTS harness text;

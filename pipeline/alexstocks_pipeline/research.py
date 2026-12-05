@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from sqlalchemy import create_engine, text
 from sqlalchemy.pool import NullPool
 
-from .research_model import revise_playbook, write_brief
+from .research_model import Brief, revise_playbook, write_brief
 from .research_runtime import ResearchRuntime
 from .storage import database_url
 
@@ -75,6 +75,12 @@ def validate_brief(brief, candidates):
         if finding.symbol in seen or not set(finding.evidence_ids) <= ids:
             raise ValueError("Invalid highlight citations or duplicate ticker")
         seen.add(finding.symbol)
+    for skipped in brief.skipped:
+        if skipped.symbol in seen or skipped.symbol not in candidates:
+            raise ValueError("Invalid skipped candidate or duplicate ticker")
+        seen.add(skipped.symbol)
+    if seen != candidates.keys():
+        raise ValueError("Brief must account for every candidate")
     return brief.highlights
 
 
@@ -97,14 +103,17 @@ def run_research(dsn, brief_runtime: ResearchRuntime, review_runtime: ResearchRu
             )
         count = 0
         if not existing:
-            findings = validate_brief(write_brief(brief_runtime, playbook.markdown, candidates), candidates) if candidates else []
+            brief = (write_brief(brief_runtime, playbook.markdown, candidates)
+                     if candidates else Brief(highlights=[], skipped=[]))
+            findings = validate_brief(brief, candidates)
             with engine.begin() as db:
                 stored = db.execute(text("""
-                    INSERT INTO intelligence.research_runs (run_date, cutoff, playbook_id, model, candidates, harness)
-                    VALUES (:day, :cutoff, :version, :model, CAST(:candidates AS jsonb), :harness)
+                    INSERT INTO intelligence.research_runs (run_date, cutoff, playbook_id, model, candidates, harness, decision_log)
+                    VALUES (:day, :cutoff, :version, :model, CAST(:candidates AS jsonb), :harness, CAST(:decision_log AS jsonb))
                     ON CONFLICT DO NOTHING RETURNING run_date
                 """), {"day": day, "cutoff": cutoff, "version": playbook.id, "model": brief_runtime.model,
-                      "harness": brief_runtime.harness, "candidates": json.dumps(candidates, default=str)}).scalar()
+                      "harness": brief_runtime.harness, "candidates": json.dumps(candidates, default=str),
+                      "decision_log": brief.model_dump_json()}).scalar()
                 if stored:
                     for finding in findings:
                         db.execute(text("""
@@ -127,30 +136,23 @@ def review(engine, day, review_runtime, playbook):
         if prior:
             return
         history = db.execute(text("""
-            SELECT r.run_date, r.playbook_id AS version, r.candidates, h.symbol, h.finding, f.horizon_days, f.evidence,
-                   ARRAY(SELECT symbol FROM intelligence.research_highlights WHERE run_date=r.run_date)
-                       AS published_symbols
+            SELECT r.run_date, r.playbook_id AS version, r.model, r.harness,
+                   r.candidates, r.decision_log,
+                   coalesce(f.observations, '[]'::jsonb) AS followups
             FROM intelligence.research_runs r
-            JOIN intelligence.research_highlights h USING (run_date)
-            JOIN intelligence.research_followups f USING (run_date, symbol)
+            LEFT JOIN LATERAL (
+                SELECT jsonb_agg(jsonb_build_object('symbol', symbol, 'days', horizon_days,
+                           'evidence', evidence) ORDER BY symbol, horizon_days) AS observations
+                FROM intelligence.research_followups WHERE run_date=r.run_date
+            ) f ON true
             WHERE r.run_date >= :day - 28 AND r.run_date < :day
+              AND r.decision_log IS NOT NULL
               AND NOT EXISTS (SELECT 1 FROM intelligence.research_replay_cases c WHERE c.run_date=r.run_date)
-            ORDER BY r.run_date DESC, h.symbol, f.horizon_days LIMIT 12
+            ORDER BY r.run_date DESC LIMIT 7
         """), {"day": day}).mappings().all()
     if not history:
         return
-    records = []
-    for row in history:
-        record = dict(row)
-        candidates = record.pop("candidates")
-        record["selected_evidence"] = candidates.get(row["symbol"], [])
-        record["other_candidates"] = {
-            symbol: evidence[:1] for symbol, evidence in candidates.items()
-            if symbol not in row["published_symbols"]
-        }
-        record.pop("published_symbols")
-        records.append(record)
-    proposal = revise_playbook(review_runtime, playbook.markdown, records)
+    proposal = revise_playbook(review_runtime, playbook.markdown, [dict(row) for row in history])
     if proposal.markdown and proposal.markdown.strip() != playbook.markdown:
         with engine.begin() as db:
             db.execute(text("""

@@ -16,13 +16,13 @@ class ResearchTests(unittest.TestCase):
 
     def test_citations_are_local_to_candidate(self):
         candidates = select_evidence([{"symbol": "ABC"}, {"symbol": "XYZ"}, {"symbol": "XYZ"}])
-        self.assertEqual(len(validate_brief(Brief(highlights=[self.finding()]), candidates)), 1)
+        self.assertEqual(len(validate_brief(Brief(highlights=[self.finding()], skipped=[{"symbol": "XYZ", "reason": "Thin coverage"}]), candidates)), 1)
         with self.assertRaises(ValueError):
-            validate_brief(Brief(highlights=[self.finding(ids=[2])]), candidates)
+            validate_brief(Brief(highlights=[self.finding(ids=[2])], skipped=[]), candidates)
 
     def test_duplicate_highlights_are_rejected(self):
         with self.assertRaises(ValueError):
-            validate_brief(Brief(highlights=[self.finding(), self.finding()]), {"ABC": [{"id": 1}]})
+            validate_brief(Brief(highlights=[self.finding(), self.finding()], skipped=[]), {"ABC": [{"id": 1}]})
 
     def test_replay_counts_false_positives_and_misses_separately(self):
         self.assertEqual(selection_errors([self.finding()], {"XYZ"}), (1, 1))
@@ -32,7 +32,7 @@ class ResearchTests(unittest.TestCase):
     def test_direct_runtime_uses_the_shared_schema(self):
         runtime = DirectRuntime("test-model", "https://example.com/v1/", "test-key")
         response = httpx.Response(
-            200, json={"choices": [{"message": {"content": '{"highlights":[]}'}}]},
+            200, json={"choices": [{"message": {"content": '{"highlights":[],"skipped":[]}'}}]},
             request=httpx.Request("POST", "https://example.com/v1/chat/completions"),
         )
         with patch("httpx.post", return_value=response) as post:
