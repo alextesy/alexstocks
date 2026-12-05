@@ -58,3 +58,40 @@ def collect_source(
     except Exception as exc:
         log.error("Collection failed: provider=%s error_type=%s", provider, type(exc).__name__)
         raise HTTPException(502, "Source collection failed") from None
+
+
+# Separate server-to-server authentication for ticker-page refreshes.
+from alexstocks_pipeline.public_prices import price_history, refresh_active, provider_enabled
+
+
+@app.get("/api/prices/{symbol}/history")
+def stock_history(symbol: str, response: Response, days: int = 180,
+                  authorization: str | None = Header(default=None)):
+    secret = os.getenv("PRICE_REFRESH_SECRET")
+    if not secret or not authorization or not hmac.compare_digest(
+        authorization.encode("utf-8"), ("Bearer " + secret).encode("utf-8")
+    ):
+        raise HTTPException(401, "Unauthorized")
+    response.headers["Cache-Control"] = "no-store"
+    if not provider_enabled() or os.getenv("PYTHON_PIPELINE_ENABLED") != "true":
+        return {"state":"disabled","prices":[]}
+    if not 1 <= days <= 365:
+        raise HTTPException(400, "days must be 1–365")
+    try:
+        return price_history(os.environ["DATABASE_URL"], symbol.upper(), days)
+    except Exception as exc:
+        log.error("Price history failed: error_type=%s", type(exc).__name__)
+        raise HTTPException(503,"Price cache unavailable") from None
+
+
+@app.get("/api/prices/refresh-active")
+def active_prices(response: Response, authorization: str | None = Header(default=None)):
+    authenticate(authorization)
+    response.headers["Cache-Control"] = "no-store"
+    if not provider_enabled() or os.getenv("PYTHON_PIPELINE_ENABLED") != "true":
+        return {"state":"disabled","requested":0,"refreshed":0}
+    try:
+        return refresh_active(os.environ["DATABASE_URL"])
+    except Exception as exc:
+        log.error("Active price refresh failed: error_type=%s", type(exc).__name__)
+        raise HTTPException(503,"Price refresh unavailable") from None
