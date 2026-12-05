@@ -1,0 +1,70 @@
+name: Python market pipeline
+
+on:
+  pull_request:
+    paths:
+      - 'pipeline/**'
+      - '.github/workflows/python-pipeline.yml'
+  push:
+    branches: [master]
+    paths:
+      - 'pipeline/**'
+      - '.github/workflows/python-pipeline.yml'
+  schedule:
+    - cron: '17 */2 * * *'
+  workflow_dispatch:
+    inputs:
+      sources:
+        description: 'Comma-separated approved providers'
+        default: 'hacker-news,federal-reserve'
+        type: string
+      publish:
+        description: 'Write to Neon (requires pipeline enabled)'
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Offline tests
+        working-directory: pipeline
+        run: python3 -m unittest discover -s tests -v
+  collect:
+    needs: test
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && vars.PYTHON_PIPELINE_ENABLED == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    concurrency:
+      group: python-market-collection
+      cancel-in-progress: false
+    env:
+      DATABASE_URL: ${{ secrets.PIPELINE_DATABASE_URL }}
+      SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+      FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+      FINNHUB_USAGE_APPROVED: ${{ vars.FINNHUB_USAGE_APPROVED }}
+      SOURCES: ${{ github.event.inputs.sources || vars.PIPELINE_SOURCES || 'hacker-news,federal-reserve' }}
+      PUBLISH: ${{ github.event_name == 'schedule' || inputs.publish }}
+      ENABLED: ${{ vars.PYTHON_PIPELINE_ENABLED }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install Python database driver
+        run: python3 -m venv /tmp/alexstocks-pipeline && /tmp/alexstocks-pipeline/bin/pip install 'psycopg[binary]>=3.2,<4'
+      - name: Collect bounded incremental events
+        working-directory: pipeline
+        run: |
+          if [ "$PUBLISH" = "true" ]; then
+            test "$ENABLED" = "true" || { echo 'Publishing disabled'; exit 1; }
+            /tmp/alexstocks-pipeline/bin/python -m alexstocks_pipeline --sources "$SOURCES" --write
+          else
+            /tmp/alexstocks-pipeline/bin/python -m alexstocks_pipeline --sources "$SOURCES"
+          fi
