@@ -53,7 +53,8 @@ outputs. The worker owns evidence selection, persistence, monitoring and replay.
 Apply `web/db/005_market_research.sql` explicitly as the database owner. Give the
 worker SELECT on the research tables and source events, INSERT on research runs,
 highlights, follow-ups, playbook revisions and evaluations, and UPDATE on the
-playbook pointer. Give the website SELECT on the runs, highlights and follow-ups.
+playbook pointer. Give the website SELECT on the runs, highlights, follow-ups, playbooks and
+playbook pointer. The Agent Instructions page reads the active revision.
 Keep replay case writes with the operator.
 
 Set `MARKET_RESEARCH_MODEL` to an enabled PydanticAI OpenAI model, configure

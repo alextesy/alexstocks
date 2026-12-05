@@ -35,3 +35,19 @@ export async function getResearchHighlights(symbol?: string): Promise<Highlight[
     return [];
   }
 }
+
+export async function getActiveResearchPlaybook() {
+  if (process.env.MARKET_RESEARCH_VISIBLE !== "true") return null;
+  try {
+    const sql = database();
+    const [playbook] = await sql`
+      SELECT p.id::text, p.markdown, (p.created_at AT TIME ZONE 'UTC')::date::text AS created_day
+      FROM intelligence.research_playbook_pointer a
+      JOIN intelligence.research_playbooks p ON p.id=a.playbook_id
+    ` as { id: string; markdown: string; created_day: string }[];
+    return playbook ?? null;
+  } catch {
+    console.error("Active research playbook unavailable");
+    return null;
+  }
+}
