@@ -24,6 +24,10 @@
     {
       "path": "/api/prices/refresh-active",
       "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/classify/recent",
+      "schedule": "0 14 * * *"
     }
   ]
 }
