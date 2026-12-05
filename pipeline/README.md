@@ -50,12 +50,18 @@ Activation requires the reviewed web/db/004_public_price_cache.sql migration and
 The FastAPI worker runs the daily research job. PydanticAI handles typed model
 outputs. The worker owns evidence selection, persistence, monitoring and replay.
 
-Apply `web/db/005_market_research.sql` explicitly as the database owner. Give the
-worker SELECT on the research tables and source events, INSERT on research runs,
-highlights, follow-ups, playbook revisions and evaluations, and UPDATE on the
-playbook pointer. Give the website SELECT on the runs, highlights, follow-ups, playbooks and
-playbook pointer. The Agent Instructions page reads the active revision.
-Keep replay case writes with the operator.
+The **Apply market research migration** GitHub Actions workflow runs on
+relevant pushes to `master` and can be rerun manually from Actions. Before
+merging, set these repository Actions settings:
+
+- Secret `NEON_MIGRATION_DATABASE_URL`: production Neon connection string for the schema owner or a migration role able to create the objects and grant access.
+- Variable `NEON_RESEARCH_WORKER_ROLE`: role used by the Python worker's production `DATABASE_URL`.
+- Variable `NEON_RESEARCH_WEB_ROLE`: role used by the web project's production `DATABASE_URL`.
+
+The workflow applies `web/db/005_market_research.sql` and
+`web/db/research_grants.sql`. Both can be rerun safely. Keep the worker and web
+feature flags off until the migration job succeeds. Vercel deploys separately
+from this workflow. Keep replay case writes with the operator.
 
 Set `MARKET_RESEARCH_MODEL` to an enabled PydanticAI OpenAI model, configure
 `OPENAI_API_KEY`, and set `MARKET_RESEARCH_ENABLED=true` on the worker. The daily
