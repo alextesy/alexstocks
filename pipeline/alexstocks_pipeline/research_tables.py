@@ -1,5 +1,5 @@
 """SQLAlchemy Core mappings for the research workflow."""
-from sqlalchemy import BigInteger, Boolean, Column, Date, DateTime, Table, Text
+from sqlalchemy import BigInteger, Boolean, Column, Date, DateTime, Integer, Table, Text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 
 from .storage import metadata
@@ -45,4 +45,13 @@ evaluations = Table(
     Column("playbook_id", BigInteger, primary_key=True),
     Column("results", JSONB),
     Column("promoted", Boolean),
+)
+
+followups = Table(
+    "research_followups", metadata,
+    Column("run_date", Date, primary_key=True),
+    Column("symbol", Text, primary_key=True),
+    Column("horizon_days", Integer, primary_key=True),
+    Column("observed_at", DateTime(timezone=True)),
+    Column("evidence", JSONB),
 )

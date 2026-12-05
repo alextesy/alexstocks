@@ -2,13 +2,13 @@
 import json
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import create_engine, func, select, text, true, update
-from sqlalchemy.dialects.postgresql import array, insert
+from sqlalchemy import DateTime, Integer, cast, column, create_engine, func, literal, select, true, update, values
+from sqlalchemy.dialects.postgresql import JSONB, aggregate_order_by, array, insert
 from sqlalchemy.pool import NullPool
 
 from .research_model import Brief, revise_playbook, write_brief
 from .research_runtime import ResearchRuntime
-from .research_tables import evaluations, highlights, playbooks, pointer, replay_cases, runs
+from .research_tables import evaluations, followups, highlights, playbooks, pointer, replay_cases, runs
 from .storage import database_url, events
 
 def candidate_statement(cutoff):
@@ -47,32 +47,59 @@ def candidate_statement(cutoff):
     )
 
 
-FOLLOWUPS = text("""
-WITH due AS (
-    SELECT h.run_date, h.symbol, horizon.days, r.cutoff, r.cutoff + make_interval(days => horizon.days) AS end_at
-    FROM intelligence.research_highlights h
-    JOIN intelligence.research_runs r USING (run_date)
-    CROSS JOIN (VALUES (1), (5), (20)) AS horizon(days)
-    WHERE r.cutoff + make_interval(days => horizon.days) <= :cutoff
-      AND NOT EXISTS (
-          SELECT 1 FROM intelligence.research_followups f
-          WHERE (f.run_date, f.symbol, f.horizon_days) = (h.run_date, h.symbol, horizon.days)
-      )
-    ORDER BY end_at, h.symbol LIMIT 100
-)
-INSERT INTO intelligence.research_followups
-SELECT due.run_date, due.symbol, due.days, :cutoff,
-       jsonb_build_object('distinct_sources_by_type', coalesce((
-           SELECT jsonb_object_agg(source, items) FROM (
-               SELECT e.source, count(DISTINCT e.canonical_url) AS items
-               FROM intelligence.events e
-               WHERE e.symbols @> ARRAY[due.symbol] AND e.published_at > due.cutoff
-                 AND e.published_at <= due.end_at AND e.ingested_at <= :cutoff
-               GROUP BY e.source
-           ) counts
-       ), '{}'::jsonb))
-FROM due ON CONFLICT DO NOTHING
-""")
+def followup_statement(cutoff):
+    horizons = values(column("days", Integer), name="horizon").data([(1,), (5,), (20,)])
+    end_at = runs.c.cutoff + func.make_interval(0, 0, 0, horizons.c.days)
+    recorded = select(followups.c.run_date).where(
+        followups.c.run_date == highlights.c.run_date,
+        followups.c.symbol == highlights.c.symbol,
+        followups.c.horizon_days == horizons.c.days,
+    ).exists()
+    due = (
+        select(highlights.c.run_date, highlights.c.symbol, horizons.c.days,
+               runs.c.cutoff, end_at.label("end_at"))
+        .select_from(highlights.join(runs, runs.c.run_date == highlights.c.run_date)
+                     .join(horizons, true()))
+        .where(end_at <= cutoff, ~recorded)
+        .order_by(end_at, highlights.c.symbol).limit(100)
+        .cte("due")
+    )
+    counts = (
+        select(events.c.source, func.count(events.c.canonical_url.distinct()).label("items"))
+        .where(events.c.symbols.contains(array([due.c.symbol])),
+               events.c.published_at > due.c.cutoff,
+               events.c.published_at <= due.c.end_at, events.c.ingested_at <= cutoff)
+        .group_by(events.c.source).correlate(due).subquery("counts")
+    )
+    totals = select(func.jsonb_object_agg(counts.c.source, counts.c["items"])).scalar_subquery()
+    evidence = func.jsonb_build_object(
+        "distinct_sources_by_type", func.coalesce(totals, cast(literal("{}"), JSONB)),
+    )
+    return insert(followups).from_select(
+        ["run_date", "symbol", "horizon_days", "observed_at", "evidence"],
+        select(due.c.run_date, due.c.symbol, due.c.days,
+               literal(cutoff, type_=DateTime(timezone=True)), evidence),
+    ).on_conflict_do_nothing()
+
+
+def review_history_statement(day):
+    evidence = func.jsonb_build_object(
+        "symbol", followups.c.symbol, "days", followups.c.horizon_days,
+        "evidence", followups.c.evidence,
+    )
+    observations = (
+        select(func.jsonb_agg(aggregate_order_by(evidence, followups.c.symbol, followups.c.horizon_days)))
+        .where(followups.c.run_date == runs.c.run_date).scalar_subquery()
+    )
+    held_out = select(replay_cases.c.run_date).where(replay_cases.c.run_date == runs.c.run_date).exists()
+    return (
+        select(runs.c.run_date, runs.c.playbook_id.label("version"), runs.c.model,
+               runs.c.harness, runs.c.candidates, runs.c.decision_log,
+               func.coalesce(observations, cast(literal("[]"), JSONB)).label("followups"))
+        .where(runs.c.run_date >= day - timedelta(days=28), runs.c.run_date < day,
+               runs.c.decision_log.is_not(None), ~held_out)
+        .order_by(runs.c.run_date.desc()).limit(7)
+    )
 
 
 def select_evidence(rows):
@@ -106,7 +133,7 @@ def run_research(dsn, brief_runtime: ResearchRuntime, review_runtime: ResearchRu
     engine = create_engine(database_url(dsn), poolclass=NullPool)
     try:
         with engine.begin() as db:
-            db.execute(FOLLOWUPS, {"cutoff": cutoff})
+            db.execute(followup_statement(cutoff))
             existing = db.scalar(select(runs.c.run_date).where(runs.c.run_date == day))
             playbook = db.execute(
                 select(playbooks.c.id, playbooks.c.markdown)
@@ -150,21 +177,7 @@ def review(engine, day, review_runtime, playbook):
         prior = db.scalar(select(playbooks.c.id).where(playbooks.c.review_date == day))
         if prior:
             return
-        history = db.execute(text("""
-            SELECT r.run_date, r.playbook_id AS version, r.model, r.harness,
-                   r.candidates, r.decision_log,
-                   coalesce(f.observations, '[]'::jsonb) AS followups
-            FROM intelligence.research_runs r
-            LEFT JOIN LATERAL (
-                SELECT jsonb_agg(jsonb_build_object('symbol', symbol, 'days', horizon_days,
-                           'evidence', evidence) ORDER BY symbol, horizon_days) AS observations
-                FROM intelligence.research_followups WHERE run_date=r.run_date
-            ) f ON true
-            WHERE r.run_date >= :day - 28 AND r.run_date < :day
-              AND r.decision_log IS NOT NULL
-              AND NOT EXISTS (SELECT 1 FROM intelligence.research_replay_cases c WHERE c.run_date=r.run_date)
-            ORDER BY r.run_date DESC LIMIT 7
-        """), {"day": day}).mappings().all()
+        history = db.execute(review_history_statement(day)).mappings().all()
     if not history:
         return
     proposal = revise_playbook(review_runtime, playbook.markdown, [dict(row) for row in history])
