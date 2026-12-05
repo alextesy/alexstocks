@@ -1,3 +1,4 @@
+import { ResearchHighlights } from "./research-highlights";
 import Link from "next/link";
 import { getCurrentMarket, normalizeSource, safeEventLink, sourceName, type CurrentMarket } from "../lib/current-market";
 
@@ -36,6 +37,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
       <div><span>Ticker-linked events</span><strong>{fmt(data.linked)}</strong><small>Candidate links, not verified relevance</small></div>
       <div><span>Sources with records</span><strong>{data.activeSources}</strong><small>In the current window</small></div>
     </div>:<p role="status" className="empty">Current data is temporarily unavailable. Archived figures are not substituted.</p>}
+    {!q && !source && <ResearchHighlights />}
     <section className="editorial-section">
       <div className="editorial-section-head"><div><p className="mono kicker">01 / COVERAGE</p><h2>Where the data comes from</h2></div><span className="mono muted">Published in the last 7 days</span></div>
       {data&&<><p className="muted">Counts are stored events, not total market coverage. A zero means no collected records in this window, not an absence of news.</p>

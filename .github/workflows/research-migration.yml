@@ -1,0 +1,43 @@
+name: Apply market research migration
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - web/db/005_market_research.sql
+      - web/db/research_grants.sql
+      - .github/workflows/research-migration.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: market-research-migration-production
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Apply research schema and grants
+        env:
+          MIGRATION_DATABASE_URL: ${{ secrets.NEON_MIGRATION_DATABASE_URL }}
+          RESEARCH_WORKER_ROLE: ${{ vars.NEON_RESEARCH_WORKER_ROLE }}
+          RESEARCH_WEB_ROLE: ${{ vars.NEON_RESEARCH_WEB_ROLE }}
+        run: |
+          : "${MIGRATION_DATABASE_URL:?Set NEON_MIGRATION_DATABASE_URL in GitHub Actions secrets}"
+          : "${RESEARCH_WORKER_ROLE:?Set NEON_RESEARCH_WORKER_ROLE in GitHub Actions variables}"
+          : "${RESEARCH_WEB_ROLE:?Set NEON_RESEARCH_WEB_ROLE in GitHub Actions variables}"
+          psql "$MIGRATION_DATABASE_URL" -X --set=ON_ERROR_STOP=1 \
+            --set=worker_role="$RESEARCH_WORKER_ROLE" --set=web_role="$RESEARCH_WEB_ROLE" \
+            --file=web/db/005_market_research.sql --file=web/db/research_grants.sql

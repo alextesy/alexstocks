@@ -50,3 +50,69 @@ Activation requires the reviewed web/db/004_public_price_cache.sql migration and
 An independent authenticated Vercel cron runs at 14:00 UTC. It selects unclassified normalized events published within seven days, not legacy rows. Jev 1.14 is pinned to the official TypeSafe System One endpoint (https://docs.typesafe.ai/api/system-one). One call per event includes article questions and up to six candidate tickers; headline-only evidence, with unclear options. Store full distributions, version, content hash, usage, and estimated USD cost. Claims are serialized and capped at 20 events per invocation, 100 calls/day; no automatic retries after failure or interrupted runs. Existing decisions are not silently rescored, even if a headline changes; explicit reprocessing/version migration is a future operation. No ticker discovery beyond candidates in this revision. For new providers, explicitly verify rights to third-party processing before adding them to JEV_APPROVED_SOURCES. No transfer by default.
 
 Before activation: test web/db/005_event_classification.sql on a Neon branch, apply as owner and grant worker access to the two new tables. Set TYPESAFE_API_KEY as a production-only secret in the Python Vercel project. Set JEV_APPROVED_SOURCES to approved provider IDs, e.g. sec,federal-reserve after rights review, and JEV_ENABLED=true only after verifying budget and successful canary. Do not enable Reddit, Hacker News or licensed commercial content without confirming third-party processing rights. No historical inference or live call was made by this PR. Classification results are not yet displayed as aggregate sentiment until calibrated thresholds and data coverage are verified.
+
+
+## Market research agent
+
+The FastAPI worker runs the daily research job. PydanticAI handles typed model
+outputs. The worker owns evidence selection, persistence, monitoring and replay.
+
+The **Apply market research migration** GitHub Actions workflow runs on
+relevant pushes to `master` and can be rerun manually from Actions. Before
+merging, set these repository Actions settings:
+
+- Secret `NEON_MIGRATION_DATABASE_URL`: production Neon connection string for the schema owner or a migration role able to create the objects and grant access.
+- Variable `NEON_RESEARCH_WORKER_ROLE`: role used by the Python worker's production `DATABASE_URL`.
+- Variable `NEON_RESEARCH_WEB_ROLE`: role used by the web project's production `DATABASE_URL`.
+
+The workflow applies `web/db/005_market_research.sql` and
+`web/db/research_grants.sql`. Both can be rerun safely. Keep the worker and web
+feature flags off until the migration job succeeds. Vercel deploys separately
+from this workflow. Keep replay case writes with the operator.
+
+Set `MARKET_RESEARCH_MODEL` to an enabled PydanticAI OpenAI model, configure
+`OPENAI_API_KEY`, and set `MARKET_RESEARCH_ENABLED=true` on the worker. The daily
+Vercel cron uses the existing `CRON_SECRET`. Enable `MARKET_RESEARCH_VISIBLE=true`
+on the website to show the results. Use a branch database to validate before
+enabling production.
+
+The first monitor records distinct source links at 1, 5 and 20 calendar days.
+Each original brief preserves its exact candidate evidence and playbook revision.
+Monday reviews can write Markdown revisions. To enable automatic promotion,
+independently label at least three stored dates in `research_replay_cases`.
+Reserve held-out dates before they reach the weekly reviewer. The replay uses
+only the frozen candidates and promotes only when the edit reduces missed or
+irrelevant picks without a regression on any replay date. Citations are
+structurally validated. Assessing whether each source supports the story still
+requires human review. To roll back, update the singleton pointer to an earlier
+revision.
+
+
+### Swapping the harness or model
+
+Research workflow, evidence validation, storage, and replay use the same
+`ResearchRuntime.generate` contract. The worker defaults to `pydantic-ai`.
+Use `openai-compatible` for a direct structured-output endpoint. For example,
+to try Gemini Flash-Lite, configure these worker environment variables and
+set `MARKET_RESEARCH_API_KEY` to a Gemini API key:
+
+```env
+MARKET_RESEARCH_HARNESS=openai-compatible
+MARKET_RESEARCH_MODEL=gemini-3.1-flash-lite
+MARKET_RESEARCH_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
+```
+
+Optional `MARKET_REVIEW_HARNESS`, `MARKET_REVIEW_MODEL`,
+`MARKET_REVIEW_BASE_URL`, and `MARKET_REVIEW_API_KEY` configure the weekly
+editor independently. Replay compares both playbooks using the daily brief
+runtime. Runs, revision proposals, and replay scores retain harness/model
+provenance. A new adapter such as Pi implements the same contract and gets
+registered in `configured_runtimes`.
+
+Each completed daily run stores the evidence snapshot and the structured
+decision log, including a brief reason for every selected or skipped ticker.
+The weekly editor reads up to seven recent complete logs plus available
+follow-ups, including runs that published zero highlights. Older runs without
+decision logs are retained and excluded from this review sample. The log records
+decision summaries supplied in the model output. Failed calls still appear in
+worker logs and can be retried because they do not create completed run records.
