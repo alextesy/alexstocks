@@ -1,0 +1,26 @@
+:root {
+  color-scheme: light;
+  --paper: #f7f2e7;
+  --paper-raised: #eee6d8;
+  --ink: #242520;
+  --ink-secondary: #5e594c;
+  --rule: #c9c1ac;
+  --control-border: #857d6a;
+  --price: #242520;
+  --attention: #264c9b;
+  --attention-wash: #e4eaf7;
+  --annotation: #963d27;
+  --positive: #256048;
+  --negative: #982f47;
+  --focus: #264c9b;
+  --font-display: Georgia, "Times New Roman", serif;
+  --font-body: system-ui, sans-serif;
+  --font-data: ui-monospace, "Courier New", monospace;
+  --space-1: .25rem;
+  --space-2: .5rem;
+  --space-3: .75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --radius-control: 3px;
+}
