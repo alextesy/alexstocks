@@ -7,6 +7,7 @@ import type {SourceEvent} from "./sources/types";
 
 export type RunnableSource = "sec" | "hacker-news";
 export async function ingest(source:RunnableSource) {
+  if(process.env.PIPELINE_OWNER==="python")return {state:"disabled" as const};
   if(source==="sec" && (process.env.ENABLE_SEC!=="true"||!process.env.SEC_USER_AGENT)) return {state:"disabled" as const};
   if(source==="hacker-news" && process.env.ENABLE_HACKER_NEWS!=="true") return {state:"disabled" as const};
   const sql=database();

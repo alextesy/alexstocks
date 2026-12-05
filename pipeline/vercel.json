@@ -1,0 +1,25 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "fastapi",
+  "regions": [
+    "iad1"
+  ],
+  "crons": [
+    {
+      "path": "/api/collect/hacker-news",
+      "schedule": "0 12 * * *"
+    },
+    {
+      "path": "/api/collect/sec",
+      "schedule": "15 12 * * *"
+    },
+    {
+      "path": "/api/collect/federal-reserve",
+      "schedule": "30 12 * * *"
+    },
+    {
+      "path": "/api/collect/finnhub",
+      "schedule": "45 12 * * *"
+    }
+  ]
+}

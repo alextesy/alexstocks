@@ -1,0 +1,34 @@
+name: Python market pipeline
+
+on:
+  pull_request:
+    paths:
+      - 'pipeline/**'
+      - '.github/workflows/python-pipeline.yml'
+  push:
+    branches: [master]
+    paths:
+      - 'pipeline/**'
+      - '.github/workflows/python-pipeline.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065b
+        with:
+          python-version: '3.12'
+      - name: Install and test without production secrets
+        working-directory: pipeline
+        run: |
+          python -m venv /tmp/alexstocks-tests
+          /tmp/alexstocks-tests/bin/pip install .
+          /tmp/alexstocks-tests/bin/python -m unittest discover -s tests -v
