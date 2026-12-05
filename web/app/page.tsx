@@ -26,7 +26,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
   try {data=await getCurrentMarket(q,source);}catch{console.error("Current market overview unavailable");}
   // Keep ticker discovery usable when the current feed has no linked records.
   // Archive figures have their own dates and never enter the current rankings.
-  const showArchive = !source && (!data || (!q && !data.rows.length));
+  const showArchive = !source && (!data || data.linked === 0);
   let archive: DashboardData | null = null;
   if (showArchive) {
     try { archive = await getDashboard(q); }
