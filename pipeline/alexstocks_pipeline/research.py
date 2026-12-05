@@ -1,37 +1,51 @@
 """Daily research workflow. Model outputs propose changes and the worker owns persistence."""
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import create_engine, select, text, update
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import create_engine, func, select, text, true, update
+from sqlalchemy.dialects.postgresql import array, insert
 from sqlalchemy.pool import NullPool
 
 from .research_model import Brief, revise_playbook, write_brief
 from .research_runtime import ResearchRuntime
 from .research_tables import evaluations, highlights, playbooks, pointer, replay_cases, runs
-from .storage import database_url
+from .storage import database_url, events
 
-CANDIDATES = text("""
-WITH recent AS (
-    SELECT * FROM intelligence.events
-    WHERE published_at > :cutoff - interval '24 hours'
-      AND published_at <= :cutoff AND ingested_at <= :cutoff
-), ranked AS (
-    SELECT s.symbol FROM recent r CROSS JOIN LATERAL unnest(r.symbols) s(symbol)
-    GROUP BY s.symbol ORDER BY count(DISTINCT r.canonical_url) DESC, s.symbol LIMIT 20
-)
-SELECT ranked.symbol, e.source, e.canonical_url, e.published_at, left(e.title, 350) AS title
-FROM ranked
-CROSS JOIN LATERAL (
-    SELECT source, canonical_url, published_at, title FROM (
-        SELECT DISTINCT ON (canonical_url) source, canonical_url, published_at, title
-        FROM recent WHERE symbols @> ARRAY[ranked.symbol]
-        ORDER BY canonical_url, published_at DESC, source, external_id
-    ) deduplicated
-    ORDER BY published_at DESC, canonical_url LIMIT 4
-) e
-ORDER BY ranked.symbol, e.published_at DESC, e.canonical_url
-""")
+def candidate_statement(cutoff):
+    recent = select(events).where(
+        events.c.published_at > cutoff - timedelta(hours=24),
+        events.c.published_at <= cutoff,
+        events.c.ingested_at <= cutoff,
+    ).cte("recent")
+    symbols = func.unnest(recent.c.symbols).table_valued("symbol").render_derived(name="s")
+    ranked = (
+        select(symbols.c.symbol)
+        .select_from(recent.join(symbols, true()))
+        .group_by(symbols.c.symbol)
+        .order_by(func.count(recent.c.canonical_url.distinct()).desc(), symbols.c.symbol)
+        .limit(20).cte("ranked")
+    )
+    deduplicated = (
+        select(recent.c.source, recent.c.canonical_url, recent.c.published_at, recent.c.title)
+        .where(recent.c.symbols.contains(array([ranked.c.symbol])))
+        .correlate(ranked)
+        .distinct(recent.c.canonical_url)
+        .order_by(recent.c.canonical_url, recent.c.published_at.desc(),
+                  recent.c.source, recent.c.external_id)
+        .subquery("deduplicated")
+    )
+    evidence = (
+        select(deduplicated)
+        .order_by(deduplicated.c.published_at.desc(), deduplicated.c.canonical_url)
+        .limit(4).lateral("e")
+    )
+    return (
+        select(ranked.c.symbol, evidence.c.source, evidence.c.canonical_url,
+               evidence.c.published_at, func.left(evidence.c.title, 350).label("title"))
+        .select_from(ranked.join(evidence, true()))
+        .order_by(ranked.c.symbol, evidence.c.published_at.desc(), evidence.c.canonical_url)
+    )
+
 
 FOLLOWUPS = text("""
 WITH due AS (
@@ -99,7 +113,7 @@ def run_research(dsn, brief_runtime: ResearchRuntime, review_runtime: ResearchRu
                 .join(pointer, pointer.c.playbook_id == playbooks.c.id)
             ).one()
             candidates = {} if existing else select_evidence(
-                db.execute(CANDIDATES, {"cutoff": cutoff}).mappings()
+                db.execute(candidate_statement(cutoff)).mappings()
             )
         count = 0
         if not existing:

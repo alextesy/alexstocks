@@ -19,6 +19,7 @@ events = Table(
     Column("external_id", Text, primary_key=True),
     Column("canonical_url", Text, nullable=False),
     Column("published_at", DateTime(timezone=True), nullable=False),
+    Column("ingested_at", DateTime(timezone=True), nullable=False),
     Column("title", Text, nullable=False),
     Column("symbols", ARRAY(Text), nullable=False),
     Column("metadata", JSONB, nullable=False),
