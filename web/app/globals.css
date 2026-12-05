@@ -38,3 +38,22 @@ h1,h2,h3{font-family:var(--font-display);font-weight:normal;letter-spacing:-.025
 .stream-row{display:grid;grid-template-columns:180px minmax(0,1fr);gap:24px;border-bottom:1px solid var(--rule);padding:16px 0}.stream-row h3{font-size:21px;line-height:1.3;margin:0 0 8px}.stream-row p{margin:0;font-size:12px}
 .archive-foot{border-top:1px solid var(--rule);padding-top:18px;font-size:12px}
 @media(max-width:700px){.overview-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.source-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 14px}.source-detail{grid-column:1/-1}.source-detail small{display:inline;margin-left:10px}.stream-row{grid-template-columns:1fr;gap:6px}.editorial-intro{padding-top:28px}}
+
+.top { align-items: center; flex-direction: row; flex-wrap: wrap; }
+.top nav { gap: 0; }
+.top nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.top nav a:last-child { border-left: 1px solid var(--rule); }
+.top nav a:hover { color: var(--attention); text-decoration: underline; }
+.editorial-intro { padding-bottom: 8px; }
+.ticker-discovery { margin-top: 12px; }
+.overview-table tbody tr:hover { background: var(--attention-wash); }
+.overview-table td small { display: block; }
+.stock-symbol { font-weight: 700; font-size: 1rem; }
+#stocks, #sources { scroll-margin-top: 16px; }
