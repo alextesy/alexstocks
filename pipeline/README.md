@@ -45,6 +45,13 @@ The web app restores /api/stock/{symbol}, /api/stock/{symbol}/chart and /api/sto
 
 Activation requires the reviewed web/db/004_public_price_cache.sql migration and explicit least-privilege grants documented there; do not run production migrations automatically. Obtain written rights and confirm that the Finnhub account includes daily candle access before configuring PUBLIC_PRICE_PROVIDER=finnhub, FINNHUB_PRICE_USAGE_APPROVED=true and FINNHUB_API_KEY on the worker. Configure a separate strong PRICE_REFRESH_SECRET in worker and web production, PRICE_WORKER_URL (the stable Vercel worker URL) and PUBLIC_PRICE_REFRESH_ENABLED=true in web only. Keep those flags unset until permissions and branch database integration tests pass. Finnhub news approval is separate. The Yahoo adapter remains private local research only. No subscription or migration is applied by this PR.
 
+## Jev classification
+
+An independent authenticated Vercel cron runs at 14:00 UTC. It selects unclassified normalized events published within seven days, not legacy rows. Jev 1.14 is pinned to the official TypeSafe System One endpoint (https://docs.typesafe.ai/api/system-one). One call per event includes article questions and up to six candidate tickers; headline-only evidence, with unclear options. Store full distributions, version, content hash, usage, and estimated USD cost. Claims are serialized and capped at 20 events per invocation, 100 calls/day; no automatic retries after failure or interrupted runs. Existing decisions are not silently rescored, even if a headline changes; explicit reprocessing/version migration is a future operation. No ticker discovery beyond candidates in this revision. For new providers, explicitly verify rights to third-party processing before adding them to JEV_APPROVED_SOURCES. No transfer by default.
+
+Before activation: test web/db/005_event_classification.sql on a Neon branch, apply as owner and grant worker access to the two new tables. Set TYPESAFE_API_KEY as a production-only secret in the Python Vercel project. Set JEV_APPROVED_SOURCES to approved provider IDs, e.g. sec,federal-reserve after rights review, and JEV_ENABLED=true only after verifying budget and successful canary. Do not enable Reddit, Hacker News or licensed commercial content without confirming third-party processing rights. No historical inference or live call was made by this PR. Classification results are not yet displayed as aggregate sentiment until calibrated thresholds and data coverage are verified.
+
+
 ## Market research agent
 
 The FastAPI worker runs the daily research job. PydanticAI handles typed model

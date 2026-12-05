@@ -97,6 +97,22 @@ def active_prices(response: Response, authorization: str | None = Header(default
         raise HTTPException(503,"Price refresh unavailable") from None
 
 
+from alexstocks_pipeline.classify import classify_recent, enabled as jev_enabled
+
+
+@app.get("/api/classify/recent")
+def classify_events(response: Response, authorization: str | None = Header(default=None)):
+    authenticate(authorization)
+    response.headers["Cache-Control"] = "no-store"
+    if not jev_enabled() or os.getenv("PYTHON_PIPELINE_ENABLED") != "true":
+        return {"state":"disabled","classified":0,"failed":0}
+    try:
+        return classify_recent(os.environ["DATABASE_URL"])
+    except Exception as exc:
+        log.error("Classification job failed: error_type=%s",type(exc).__name__)
+        raise HTTPException(503,"Classification unavailable") from None
+
+
 @app.get("/api/research/daily")
 def market_research(response: Response, authorization: str | None = Header(default=None)):
     authenticate(authorization)
